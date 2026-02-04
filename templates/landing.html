@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rumbo - Domina el Terreno</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    
+    <!-- FontAwesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@300;400;700;800&family=JetBrains+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@400;700&display=swap');
+        
+        :root {
+            /* Colores */
+            --primary: #afff1a; /* Lima Neón (UI) */
+            --map-marker: #00f3ff; /* Cyan Neón (Mapa) */
+            --map-marker-glow: rgba(0, 243, 255, 0.4);
+            --bg-dark: #060905;
+            --glass-border: rgba(175, 255, 26, 0.2);
+        }
+
+        body {
+            font-family: 'Bricolage Grotesque', sans-serif;
+            background-color: var(--bg-dark);
+            color: #e2e8f0;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* --- ESTILOS LANDING --- */
+        .hero-bg {
+            background: radial-gradient(circle at 50% 50%, rgba(175, 255, 26, 0.05) 0%, transparent 70%),
+                        linear-gradient(to bottom, rgba(6, 9, 5, 0.6), rgba(6, 9, 5, 1)),
+                        url('https://images.unsplash.com/photo-1508873696983-2dfd5898f08b?q=80&w=2000&auto=format&fit=crop');
+            background-size: cover;
+            background-position: center;
+        }
+
+        .glass-card {
+            background: rgba(14, 20, 13, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(175, 255, 26, 0.1);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .glass-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 0 30px rgba(175, 255, 26, 0.15);
+            transform: translateY(-5px);
+        }
+
+        .neon-glow { text-shadow: 0 0 20px rgba(175, 255, 26, 0.3); }
+
+        .btn-primary {
+            background: var(--primary);
+            color: #000;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 0px #7ab212;
+        }
+        .btn-primary:active {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0px #7ab212;
+        }
+
+        .fade-in { animation: fadeIn 1s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .grid-pattern {
+            background-image: radial-gradient(rgba(175, 255, 26, 0.1) 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        /* --- ESTILOS MAPA --- */
+        .glass-panel {
+            background: rgba(14, 20, 13, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+        }
+
+        /* Hack de Leaflet Oscuro */
+        .leaflet-layer, .leaflet-control-zoom-in, .leaflet-control-zoom-out, .leaflet-control-attribution {
+            filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+        }
+
+        .leaflet-control-zoom { border: none !important; box-shadow: none !important; margin-bottom: 80px !important; margin-right: 20px !important; }
+        @media (min-width: 768px) { .leaflet-control-zoom { margin-bottom: 30px !important; } }
+        
+        .leaflet-control-zoom a {
+            background-color: var(--primary) !important; color: black !important;
+            border: 2px solid black !important; border-radius: 12px !important;
+            margin-bottom: 12px !important; font-weight: 800 !important;
+            width: 50px !important; height: 50px !important; line-height: 46px !important; font-size: 24px !important;
+        }
+
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            background: #0e140d !important; color: white !important; border: 1px solid var(--primary); border-radius: 12px !important;
+        }
+        .leaflet-popup-close-button { color: white !important; }
+
+        /* Marcadores */
+        .pulse-marker {
+            display: block; width: 22px; height: 22px; border-radius: 50%;
+            background: var(--map-marker); border: 2px solid white;
+            box-shadow: 0 0 0 1px black, 0 0 15px var(--map-marker-glow);
+            animation: pulse 2s infinite;
+        }
+        .temp-marker { display: block; width: 20px; height: 20px; border-radius: 50%; background: #cbd5e1; border: 2px solid black; animation: bounce 1s infinite; }
+        .error-marker { display: block; width: 20px; height: 20px; border-radius: 50%; background: #ef4444; border: 2px solid white; animation: shake 0.5s; }
+
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--map-marker-glow); } 70% { box-shadow: 0 0 0 15px rgba(0,0,0,0); } 100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); } }
+        @keyframes bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+        .recording-active { border-color: #ef4444 !important; color: #ef4444 !important; background: rgba(239, 68, 68, 0.1) !important; box-shadow: 0 0 20px rgba(239, 68, 68, 0.3) !important; }
+        .btn-disabled { opacity: 0.5; pointer-events: none; filter: grayscale(100%); }
+        .list-item:hover { background: rgba(255,255,255,0.05); border-left-color: var(--primary); border-left-width: 3px; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; } .custom-scroll::-webkit-scrollbar-thumb { background: #334155; }
+        
+        /* Utilidades de vista */
+        .view-hidden { display: none !important; }
+    </style>
+</head>
+<body class="antialiased overflow-x-hidden">
+
+    <!-- ==================== VISTA 1: LANDING PAGE ==================== -->
+    <div id="landing-view">
+        <nav class="fixed top-0 left-0 w-full z-50 p-6">
+            <div class="max-w-7xl mx-auto flex justify-between items-center glass-card rounded-2xl px-8 py-4">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-[#afff1a] rounded-lg flex items-center justify-center rotate-3">
+                        <i class="fas fa-location-arrow text-black text-xl"></i>
+                    </div>
+                    <span class="text-2xl font-extrabold tracking-tighter text-white uppercase">Rumbo</span>
+                </div>
+                <div class="hidden md:flex space-x-10 mono text-xs uppercase tracking-widest font-bold">
+                    <a href="#" class="hover:text-[#afff1a] transition-colors">Cartografía</a>
+                    <a href="#" class="hover:text-[#afff1a] transition-colors">Protocolos</a>
+                </div>
+                <!-- BOTÓN ACCESO APP -->
+                <button onclick="enterApp()" class="mono text-xs font-bold border-b-2 border-[#afff1a] pb-1 hover:text-[#afff1a] transition-all">
+                    ACCESO APP
+                </button>
+            </div>
+        </nav>
+
+        <section class="relative min-h-screen flex items-center justify-center hero-bg px-6 pt-24 overflow-hidden">
+            <div class="absolute inset-0 grid-pattern opacity-30"></div>
+            <div class="container mx-auto relative z-10">
+                <div class="max-w-4xl mx-auto text-center fade-in">
+                    <div class="inline-flex items-center space-x-2 bg-white/5 border border-white/10 px-4 py-2 rounded-full mb-8">
+                        <span class="w-2 h-2 bg-[#afff1a] rounded-full animate-pulse"></span>
+                        <span class="mono text-[10px] uppercase tracking-[0.3em] font-bold">Sistema de Navegación v4.0 Activo</span>
+                    </div>
+                    <h1 class="text-6xl md:text-9xl font-extrabold text-white mb-8 tracking-tighter leading-[0.85]">
+                        NO TE PIERDAS, <br> <span class="text-[#afff1a] neon-glow italic">DESCÚBRETE.</span>
+                    </h1>
+                    <p class="text-xl md:text-2xl text-slate-400 max-w-2xl mx-auto mb-12 font-light">
+                        La primera plataforma de mapas que entiende que la aventura requiere seguridad milimétrica y datos en tiempo real.
+                    </p>
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
+                        <!-- BOTÓN EXPLORAR MAPA -->
+                        <button onclick="enterApp()" class="btn-primary w-full sm:w-auto px-12 py-6 rounded-xl font-extrabold text-xl uppercase tracking-tighter flex items-center justify-center space-x-4">
+                            <span>Explorar Mapa</span>
+                            <i class="fas fa-chevron-right text-sm"></i>
+                        </button>
+                        <button class="w-full sm:w-auto px-12 py-6 rounded-xl border border-white/20 hover:bg-white/5 font-bold text-xl transition-all">Ver Documentación</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Sección Info Extra (Visual solamente) -->
+        <section class="py-20 bg-[#060905] border-t border-white/5">
+            <div class="container mx-auto text-center">
+                <p class="text-slate-500 mono text-sm">RUMBO INC © 2026 - SECURE NAVIGATION SYSTEMS</p>
+            </div>
+        </section>
+    </div>
+
+    <!-- ==================== VISTA 2: APP MAPA (Inicialmente Oculta) ==================== -->
+    <div id="app-view" class="view-hidden h-screen flex flex-col fixed inset-0 bg-[#060905] z-[100]">
+        
+        <!-- Navegación App -->
+        <nav class="w-full z-50 p-4 border-b border-white/10 bg-[#060905]/90 backdrop-blur flex-shrink-0">
+            <div class="max-w-full mx-auto flex justify-between items-center">
+                <div class="flex items-center space-x-3 cursor-pointer" onclick="exitApp()">
+                    <div class="w-8 h-8 bg-[#afff1a] rounded flex items-center justify-center group-hover:rotate-12 transition-transform">
+                        <i class="fas fa-location-arrow text-black text-sm"></i>
+                    </div>
+                    <span class="text-xl font-extrabold tracking-tighter text-white uppercase">Rumbo <span class="text-[10px] text-[#afff1a] mono bg-white/10 px-1 rounded ml-1">LIVE</span></span>
+                </div>
+                <div class="hidden md:flex flex-1 max-w-lg mx-8 relative">
+                    <input type="text" placeholder="BUSCAR COORDENADAS..." class="w-full bg-white/5 border border-white/10 rounded-lg py-3 px-4 text-sm mono text-[#afff1a] focus:outline-none focus:border-[#afff1a] placeholder-slate-600">
+                    <i class="fas fa-search absolute right-3 top-3.5 text-slate-500"></i>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="hidden md:block text-right">
+                        <div class="mono text-[10px] text-slate-500 font-bold">ESTADO SATELITAL</div>
+                        <div class="flex items-center justify-end gap-2">
+                            <span class="w-2 h-2 bg-[#afff1a] rounded-full animate-pulse"></span>
+                            <span class="text-white font-bold text-xs">CONECTADO</span>
+                        </div>
+                    </div>
+                    <div class="w-10 h-10 rounded-full bg-white/10 border border-white/20 flex items-center justify-center" onclick="exitApp()" title="Salir al Inicio">
+                        <i class="fas fa-sign-out-alt text-white hover:text-red-500"></i>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Contenedor Principal Split -->
+        <main class="flex-1 flex overflow-hidden relative">
+            <section id="tab-map" class="w-full md:w-3/4 h-full relative flex flex-col transition-all duration-300">
+                <div id="map" class="flex-1 bg-[#1a1a1a] cursor-crosshair z-0"></div>
+                
+                <!-- Botones Flotantes -->
+                <div class="absolute bottom-20 md:bottom-10 left-1/2 -translate-x-1/2 z-[1000] flex gap-4 items-center w-full justify-center px-4 pointer-events-none">
+                    <button id="btn-undo" onclick="event.stopPropagation(); undoLastPoint()" class="hidden pointer-events-auto glass-panel px-4 py-4 rounded-full text-white border-2 border-transparent hover:border-red-500 hover:text-red-500 transition-all flex items-center gap-2 shadow-lg backdrop-blur-xl"><i class="fas fa-undo"></i></button>
+                    <button id="btn-record" onclick="event.stopPropagation(); toggleRecording()" class="pointer-events-auto glass-panel px-6 py-4 rounded-full text-white border-2 border-transparent hover:border-[#afff1a] hover:text-[#afff1a] transition-all flex items-center gap-3 group active:scale-95 shadow-lg backdrop-blur-xl">
+                        <i id="icon-record" class="fas fa-record-vinyl text-red-500 text-xl group-hover:animate-pulse"></i>
+                        <span id="lbl-record" class="font-extrabold text-base tracking-wide hidden sm:inline">GRABAR</span>
+                    </button>
+                    <button id="btn-new-point" onclick="event.stopPropagation(); activatePointMode()" class="pointer-events-auto bg-[#afff1a] text-black px-8 py-5 rounded-full font-black text-lg hover:scale-105 active:scale-95 transition-all duration-200 shadow-[0_0_30px_rgba(175,255,26,0.5)] flex items-center gap-3 border-2 border-black">
+                        <i class="fas fa-plus text-xl"></i><span>PUNTO</span>
+                    </button>
+                </div>
+                
+                <!-- Toast -->
+                <div id="toast" class="absolute bottom-40 md:bottom-32 left-1/2 -translate-x-1/2 z-[1000] bg-[#0e140d] border border-[#afff1a]/50 text-white px-6 py-3 rounded-full flex items-center gap-3 shadow transition-all duration-500 translate-y-20 opacity-0 transform pointer-events-none">
+                    <i id="toast-icon" class="fas fa-circle-notch fa-spin text-[#afff1a]"></i><span id="toast-text" class="text-sm font-bold mono tracking-wide">PROCESANDO...</span>
+                </div>
+            </section>
+
+            <section id="tab-list" class="hidden md:flex w-full md:w-1/4 h-full bg-[#0a0f0a] border-l border-white/10 flex-col z-20">
+                <div class="p-4 border-b border-white/10 flex justify-between items-center bg-[#060905]">
+                    <h2 class="text-[#afff1a] font-bold text-lg uppercase tracking-tight">Lugares</h2>
+                    <span id="places-count" class="text-xs bg-white/10 px-2 py-1 rounded mono text-slate-400">0</span>
+                </div>
+                <div id="places-list" class="flex-1 overflow-y-auto custom-scroll p-2 space-y-2">
+                    <div id="empty-state" class="text-center py-10 opacity-50">
+                        <i class="fas fa-map-marked-alt text-4xl mb-4 text-slate-600"></i><p class="text-sm text-slate-500">Sin datos.</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Tabs Móvil -->
+        <div class="md:hidden w-full bg-[#060905] border-t border-white/10 flex justify-around p-2 z-50 flex-shrink-0">
+            <button onclick="switchTab('map')" id="nav-map" class="flex-1 py-3 text-[#afff1a] flex flex-col items-center gap-1"><i class="fas fa-map text-lg"></i><span class="text-[10px] font-bold">MAPA</span></button>
+            <button onclick="switchTab('list')" id="nav-list" class="flex-1 py-3 text-slate-500 flex flex-col items-center gap-1"><i class="fas fa-list text-lg"></i><span class="text-[10px] font-bold">LISTA</span></button>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script>
+        // --- GESTIÓN DE VISTAS (SPA) ---
+        function enterApp() {
+            document.getElementById('landing-view').classList.add('view-hidden');
+            document.getElementById('app-view').classList.remove('view-hidden');
+            document.body.style.overflow = 'hidden'; // Bloquear scroll en modo app
+            
+            // Re-renderizar mapa para evitar problemas de tamaño
+            setTimeout(() => { map.invalidateSize(); }, 200);
+        }
+
+        function exitApp() {
+            document.getElementById('app-view').classList.add('view-hidden');
+            document.getElementById('landing-view').classList.remove('view-hidden');
+            document.body.style.overflow = 'auto'; // Restaurar scroll
+        }
+
+        // --- LÓGICA DEL MAPA ---
+        const TIJUANA_COORDS = [32.5149, -117.0382];
+        const HIGH_CONTRAST_COLOR = '#00f3ff';
+
+        const map = L.map('map', { zoomControl: false, attributionControl: false }).setView(TIJUANA_COORDS, 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        // Variables Globales App
+        let tempMarker = null, isRecording = false, routePolyline = null, routePath = [], routeMarkers = [], ghostLine = null, activeRoutePopup = null, savedPoints = [];
+
+        // Iconos
+        const iconSaved = L.divIcon({ className: 'custom-div-icon', html: "<div class='pulse-marker'></div>", iconSize: [22, 22], iconAnchor: [11, 11] });
+        const iconTemp = L.divIcon({ className: 'custom-div-icon', html: "<div class='temp-marker'></div>", iconSize: [20, 20], iconAnchor: [10, 10] });
+        const iconError = L.divIcon({ className: 'custom-div-icon', html: "<div class='error-marker'></div>", iconSize: [20, 20], iconAnchor: [10, 10] });
+        const iconLoading = L.divIcon({ className: 'custom-div-icon', html: "<div class='animate-spin h-6 w-6 border-4 border-[#afff1a] border-t-transparent rounded-full'></div>", iconSize: [24, 24], iconAnchor: [12, 12] });
+
+        // --- PESTAÑAS ---
+        function switchTab(tab) {
+            const mapSec = document.getElementById('tab-map'), listSec = document.getElementById('tab-list');
+            const navMap = document.getElementById('nav-map'), navList = document.getElementById('nav-list');
+            
+            if (tab === 'map') {
+                mapSec.classList.remove('hidden'); listSec.classList.add('hidden'); listSec.classList.remove('flex');
+                navMap.className = "flex-1 py-3 text-[#afff1a] flex flex-col items-center gap-1";
+                navList.className = "flex-1 py-3 text-slate-500 flex flex-col items-center gap-1";
+                setTimeout(() => map.invalidateSize(), 100);
+            } else {
+                mapSec.classList.add('hidden'); listSec.classList.remove('hidden'); listSec.classList.add('flex');
+                navList.className = "flex-1 py-3 text-[#afff1a] flex flex-col items-center gap-1";
+                navMap.className = "flex-1 py-3 text-slate-500 flex flex-col items-center gap-1";
+            }
+        }
+
+        // --- SIMULACIÓN RED ---
+        function simulateNetworkRequest() {
+            return new Promise((resolve, reject) => {
+                setTimeout(() => { Math.random() > 0.3 ? resolve({status: 'success'}) : reject({status: 'error'}); }, 1000);
+            });
+        }
+
+        // --- LISTA ---
+        function addPlaceToList(type, coords, id) {
+            document.getElementById('empty-state').style.display = 'none';
+            const iconClass = type === 'point' ? 'fa-map-marker-alt' : 'fa-route';
+            const title = type === 'point' ? `Punto ${savedPoints.length + 1}` : `Ruta ${savedPoints.length + 1}`;
+            
+            const item = document.createElement('div');
+            item.className = 'list-item p-3 bg-white/5 rounded-lg cursor-pointer group mt-2';
+            item.onclick = () => flyToLocation(coords, item);
+            item.innerHTML = `
+                <div class="flex items-start gap-3">
+                    <div class="mt-1 text-[#00f3ff]"><i class="fas ${iconClass}"></i></div>
+                    <div class="flex-1 min-w-0">
+                        <h4 class="text-white font-bold text-sm group-hover:text-[#afff1a]">${title}</h4>
+                        <p class="text-slate-500 text-xs font-mono">LAT: ${coords.lat.toFixed(4)}</p>
+                    </div>
+                    <button class="text-slate-600 hover:text-red-500" onclick="event.stopPropagation(); deleteItem('${id}', this)"><i class="fas fa-trash-alt"></i></button>
+                </div>`;
+            
+            document.getElementById('places-list').prepend(item);
+            savedPoints.push({id, coords, type});
+            document.getElementById('places-count').innerText = savedPoints.length;
+        }
+
+        function flyToLocation(coords, el) {
+            if(window.innerWidth < 768) switchTab('map');
+            map.flyTo([coords.lat, coords.lng], 16, {animate: true, duration: 1.5});
+            document.querySelectorAll('.list-item').forEach(i => i.classList.remove('bg-white/10'));
+            el.classList.add('bg-white/10');
+        }
+
+        function deleteItem(id, btn) {
+            btn.closest('.list-item').remove();
+            savedPoints = savedPoints.filter(p => p.id !== id);
+            document.getElementById('places-count').innerText = savedPoints.length;
+            if(savedPoints.length === 0) document.getElementById('empty-state').style.display = 'block';
+        }
+
+        // --- MAPA LOGIC ---
+        map.on('mousemove', e => {
+            if(isRecording && routePath.length > 0) {
+                const last = routePath[routePath.length - 1];
+                if(!ghostLine) ghostLine = L.polyline([last, e.latlng], {color: HIGH_CONTRAST_COLOR, weight: 2, dashArray: '5, 10', interactive: false}).addTo(map);
+                else ghostLine.setLatLngs([last, e.latlng]);
+            }
+        });
+
+        map.on('click', e => {
+            if(isRecording) {
+                routePath.push([e.latlng.lat, e.latlng.lng]);
+                if(!routePolyline) routePolyline = L.polyline(routePath, {color: HIGH_CONTRAST_COLOR, weight: 4, interactive: false}).addTo(map);
+                else routePolyline.setLatLngs(routePath);
+                
+                const dot = L.circleMarker(e.latlng, {radius: 4, color: '#000', fillColor: HIGH_CONTRAST_COLOR, fillOpacity: 1, interactive: false}).addTo(map);
+                routeMarkers.push(dot);
+                return;
+            }
+            if(tempMarker) map.removeLayer(tempMarker);
+            tempMarker = L.marker(e.latlng, {icon: iconTemp}).addTo(map);
+            showPointPopup(e.latlng.lat, e.latlng.lng);
+        });
+
+        function toggleRecording() {
+            const btn = document.getElementById('btn-record'), lbl = document.getElementById('lbl-record'), ico = document.getElementById('icon-record');
+            if(!isRecording) {
+                isRecording = true; routePath = []; routeMarkers.forEach(m => map.removeLayer(m)); routeMarkers = [];
+                if(routePolyline) map.removeLayer(routePolyline); routePolyline = null;
+                btn.classList.add('recording-active'); lbl.innerText = "TERMINAR"; ico.className = "fas fa-record-vinyl text-white animate-ping text-xl";
+                document.getElementById('btn-undo').classList.remove('hidden');
+                showToast('GRABANDO...', 'loading');
+                if(tempMarker) { map.removeLayer(tempMarker); tempMarker = null; }
+            } else {
+                if(routePath.length < 2) { showToast('RUTA CORTA', 'error'); cancelRoute(); return; }
+                isRecording = false; if(ghostLine) { map.removeLayer(ghostLine); ghostLine = null; }
+                btn.classList.remove('recording-active'); btn.classList.add('btn-disabled'); lbl.innerText = "ESPERANDO"; ico.className = "fas fa-record-vinyl text-red-500 text-xl";
+                document.getElementById('btn-undo').classList.add('hidden');
+                showRouteConfirmPopup();
+            }
+        }
+
+        function undoLastPoint() {
+            if(!isRecording || routePath.length === 0) return;
+            routePath.pop(); const m = routeMarkers.pop(); if(m) map.removeLayer(m);
+            if(routePolyline) routePolyline.setLatLngs(routePath);
+            if(routePath.length === 0 && ghostLine) { map.removeLayer(ghostLine); ghostLine = null; }
+        }
+
+        function showRouteConfirmPopup() {
+            activeRoutePopup = L.popup().setLatLng(routePath[routePath.length - 1]).setContent(`
+                <div class="text-center p-2"><p class="text-white mb-2 font-bold">¿Guardar Ruta?</p>
+                <div class="flex gap-2 justify-center"><button onclick="confirmRouteSave()" class="bg-[#afff1a] text-black px-3 py-1 rounded text-xs font-bold">SI</button><button onclick="cancelRoute()" class="border border-white text-white px-3 py-1 rounded text-xs">NO</button></div></div>
+            `).openOn(map);
+            activeRoutePopup.on('remove', () => setTimeout(() => { if(routePolyline) resetRecordButtonState(); }, 100));
+        }
+
+        function resetRecordButtonState() {
+            const btn = document.getElementById('btn-record');
+            btn.classList.remove('btn-disabled', 'recording-active');
+            document.getElementById('lbl-record').innerText = "GRABAR";
+            document.getElementById('icon-record').className = "fas fa-record-vinyl text-red-500 text-xl group-hover:animate-pulse";
+        }
+
+        function confirmRouteSave() {
+            if(activeRoutePopup) { map.closePopup(); activeRoutePopup = null; }
+            if(routePolyline) routePolyline.setStyle({color: '#94a3b8', dashArray: '5, 10'});
+            showToast('GUARDANDO...', 'loading');
+            simulateNetworkRequest().then(() => {
+                if(routePolyline) routePolyline.setStyle({color: HIGH_CONTRAST_COLOR, dashArray: null});
+                showToast('GUARDADO', 'success');
+                addPlaceToList('route', {lat: routePath[0][0], lng: routePath[0][1]}, Date.now().toString());
+                resetRecordButtonState();
+            }).catch(() => {
+                if(routePolyline) routePolyline.setStyle({color: '#ef4444', dashArray: '5, 5'});
+                showToast('ERROR RED', 'error');
+                setTimeout(showRouteConfirmPopup, 1000);
+            });
+        }
+
+        function cancelRoute() {
+            if(activeRoutePopup) { map.closePopup(); activeRoutePopup = null; }
+            if(routePolyline) map.removeLayer(routePolyline);
+            routeMarkers.forEach(m => map.removeLayer(m));
+            routePath = []; routeMarkers = [];
+            showToast('BORRADO', 'error');
+            resetRecordButtonState();
+        }
+
+        function showPointPopup(lat, lng) {
+            tempMarker.bindPopup(`
+                <div class="text-center p-2"><p class="text-white mb-2 font-bold">¿Guardar?</p>
+                <div class="flex gap-2 justify-center"><button onclick="confirmSave(${lat},${lng})" class="bg-[#afff1a] text-black px-3 py-1 rounded text-xs font-bold">SI</button><button onclick="cancelSave()" class="border border-white text-white px-3 py-1 rounded text-xs">NO</button></div></div>
+            `).openPopup();
+            tempMarker.on('popupclose', () => setTimeout(() => { if(tempMarker && !tempMarker.isSaving && !tempMarker.isSaved && !tempMarker.hasError) { map.removeLayer(tempMarker); tempMarker = null; } }, 100));
+        }
+
+        window.confirmSave = (lat, lng) => {
+            if(!tempMarker) return;
+            tempMarker.isSaving = true; tempMarker.hasError = false; tempMarker.closePopup(); tempMarker.setIcon(iconLoading);
+            showToast('GUARDANDO...', 'loading');
+            simulateNetworkRequest().then(() => {
+                if(!tempMarker) return;
+                tempMarker.isSaving = false; tempMarker.isSaved = true; tempMarker.setIcon(iconSaved);
+                tempMarker.unbindPopup(); tempMarker.bindPopup(`<div class="text-center font-bold text-[#00f3ff]">GUARDADO</div>`);
+                showToast('EXITO', 'success');
+                addPlaceToList('point', {lat, lng}, Date.now().toString());
+                tempMarker = null;
+            }).catch(() => {
+                if(!tempMarker) return;
+                tempMarker.isSaving = false; tempMarker.hasError = true; tempMarker.setIcon(iconError);
+                showToast('ERROR', 'error');
+                setTimeout(() => tempMarker.bindPopup(`<div class="text-center"><p class="text-red-500 text-xs font-bold">Error!</p><button onclick="confirmSave(${lat},${lng})" class="bg-white text-black px-2 py-1 text-xs rounded mt-1">REINTENTAR</button></div>`).openPopup(), 500);
+            });
+        };
+
+        window.cancelSave = () => { if(tempMarker) { map.removeLayer(tempMarker); tempMarker = null; } };
+        function activatePointMode() { if(isRecording) showToast('TERMINA GRABACIÓN', 'error'); else showToast('CLIC EN MAPA', 'success'); }
+
+        function showToast(msg, type) {
+            const t = document.getElementById('toast'), txt = document.getElementById('toast-text'), ico = document.getElementById('toast-icon');
+            txt.innerText = msg;
+            t.className = `absolute bottom-40 md:bottom-32 left-1/2 -translate-x-1/2 z-[1000] bg-[#0e140d] border px-6 py-3 rounded-full flex items-center gap-3 shadow transition-all duration-500 pointer-events-none ${type === 'loading' ? 'border-[#afff1a]/50' : type === 'success' ? 'border-[#afff1a]' : 'border-red-500'}`;
+            ico.className = type === 'loading' ? 'fas fa-circle-notch fa-spin text-[#afff1a]' : type === 'success' ? 'fas fa-check-circle text-[#afff1a]' : 'fas fa-wifi text-red-500';
+            t.classList.remove('opacity-0', 'translate-y-20');
+            if(type !== 'loading') setTimeout(() => t.classList.add('opacity-0', 'translate-y-20'), 3000);
+        }
+
+        // Inicio
+        L.marker(TIJUANA_COORDS, {icon: iconSaved}).addTo(map).bindPopup('<div class="text-center font-bold text-[#00f3ff]">INICIO</div>');
+    </script>
+</body>
+</html>

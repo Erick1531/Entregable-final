@@ -29,6 +29,8 @@ Rumbo es una aplicación web de navegación interactiva que permite a los usuari
 
 7. Usar RUMBO
 
+- Al iniciar veras un boton en grande de color verde que te llevara al mapa de rumbo
+
 - Al cargar la página, verás el mapa de Tijuana
 
 - Haz clic en cualquier parte del mapa para añadir puntos
@@ -55,7 +57,9 @@ Rumbo es una aplicación web de navegación interactiva que permite a los usuari
 
 - La interfaz de RUMBO sigue principios de usabilidad aprendidos en actividades anteriores:
 
-1. Simplicidad Visual (Actividad 1)
+1. Landing Page (Vista 1): Diseño inspirador que "vende" la experiencia antes de usar la app
+
+2. Simplicidad Visual (Actividad 1)
 
 - Contraste alto: Colores neón sobre fondo oscuro para máxima legibilidad
 
@@ -63,7 +67,7 @@ Rumbo es una aplicación web de navegación interactiva que permite a los usuari
 
 - Espacio negativo: Elementos no amontonados, respiración visual
 
-2. Feedback Inmediato (Actividad 2)
+3. Feedback Inmediato (Actividad 2)
 
 - Toasts animados: Confirmación de acciones en centro de pantalla
 
@@ -71,7 +75,7 @@ Rumbo es una aplicación web de navegación interactiva que permite a los usuari
 
 - Animaciones: Marcadores con pulso, rutas con efectos visuales
 
-3. Flujo Intuitivo (Actividad 3)
+4. Flujo Intuitivo (Actividad 3)
 
 - Dos modos claros: "PUNTO" (click único) vs "GRABAR" (ruta continua)
 
